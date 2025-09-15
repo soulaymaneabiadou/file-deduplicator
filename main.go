@@ -73,10 +73,6 @@ func createFileInfo(path string) {
 	filesProcessed++
 }
 
-func hashFileName(name string) string {
-	return fmt.Sprintf("%x", md5.Sum([]byte(name)))
-}
-
 func hashFileContent(path string) (string, error) {
 	file, err := os.Open(path)
 	if err != nil {
