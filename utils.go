@@ -2,7 +2,10 @@ package main
 
 import (
 	"fmt"
+	"os"
 	"sort"
+	"time"
+	"runtime"
 )
 
 func print(m map[string]FileInfo) {
@@ -17,4 +20,58 @@ func print(m map[string]FileInfo) {
 	for _, k := range keys {
 		fmt.Printf("%s: %+v\n", k, m[k])
 	}
+}
+
+func generateTestFiles(dir string, total int) error {
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		return err
+	}
+
+	// 20% duplicates → group files into "unique buckets"
+	uniqueCount := int(float64(total) * 0.8)
+
+	// 30% large files
+	largeCount := int(float64(total) * 0.3)
+
+	for i := 0; i < total; i++ {
+		// pick content group (duplicates every uniqueCount)
+		group := i % uniqueCount
+		var data []byte
+		var path string
+
+		if i < largeCount {
+			// large file (~10 MB)
+			data = make([]byte, 10*1024*1024) // 10 MB zeroed content
+			copy(data[:20], []byte(fmt.Sprintf("Large file group %d", group)))
+			path = fmt.Sprintf("%s/large_%d.dat", dir, i)
+		} else {
+			// small file
+			data = []byte(fmt.Sprintf("Small file group %d\n", group))
+			path = fmt.Sprintf("%s/small_%d.txt", dir, i)
+		}
+
+		if err := os.WriteFile(path, data, 0644); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+type Benchmark struct {
+	start time.Time
+}
+
+func StartBenchmark() Benchmark {
+	return Benchmark{start: time.Now()}
+}
+
+func (b Benchmark) EndBenchmark(processed int) {
+	elapsed := time.Since(b.start)
+	fmt.Printf("Processed %d files in %s (%.2f files/sec)\n",
+		processed, elapsed, float64(processed)/elapsed.Seconds())
+
+	var m runtime.MemStats
+	runtime.ReadMemStats(&m)
+	fmt.Printf("Memory in use: %.2f MB\n", float64(m.Alloc)/1024/1024)
 }

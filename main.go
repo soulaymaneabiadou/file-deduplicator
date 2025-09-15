@@ -20,8 +20,16 @@ type FileInfo struct {
 
 // stores the file name and its related info
 var store = map[string]FileInfo{}
+var filesProcessed int
 
 func main() {
+	// generating fake files to test with
+	// if err := generateTestFiles("testdata", 10000); err != nil {
+	// 	fmt.Println("Error generating test files:", err)
+	// 	return
+	// }
+	bench := StartBenchmark()
+
 	rootPath := "."
 	ignoreDirs := []string{".git"}
 
@@ -47,7 +55,8 @@ func main() {
 		fmt.Printf("Error walking the directory tree: %v\n", err)
 	}
 
-	print(store)
+	bench.EndBenchmark(filesProcessed)
+	// print(store)
 }
 
 func createFileInfo(path string) {
@@ -78,6 +87,7 @@ func createFileInfo(path string) {
 	}
 
 	store[contentHash] = val
+	filesProcessed++
 }
 
 func hashFileName(name string) string {
