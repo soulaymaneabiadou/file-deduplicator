@@ -3,12 +3,12 @@ package main
 import (
 	"fmt"
 	"os"
+	"runtime"
 	"sort"
 	"time"
-	"runtime"
 )
 
-func print(m map[string]FileInfo) {
+func print(m map[string][]FileInfo) {
 	// Collect keys and sort them
 	keys := make([]string, 0, len(m))
 	for k := range m {
@@ -16,9 +16,16 @@ func print(m map[string]FileInfo) {
 	}
 	sort.Strings(keys)
 
-	// Print each key-value pair
+	// Print only duplicates
 	for _, k := range keys {
-		fmt.Printf("%s: %+v\n", k, m[k])
+		files := m[k]
+		if len(files) > 1 {
+			fmt.Printf("Hash: %s\n", k)
+			for i, f := range files {
+				fmt.Printf("  [%d] %s (size=%d)\n", i, f.path, f.size)
+			}
+			fmt.Println()
+		}
 	}
 }
 

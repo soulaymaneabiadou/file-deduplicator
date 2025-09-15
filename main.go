@@ -11,26 +11,18 @@ import (
 )
 
 type FileInfo struct {
-	size        int64
-	path        string
-	contentHash string
-	name        string
-	nameHash    string
+	size int64
+	path string
 }
 
-// stores the file name and its related info
-var store = map[string]FileInfo{}
+// stores hashes with all of the duplicated files found
+var store = map[string][]FileInfo{}
 var filesProcessed int
 
 func main() {
-	// generating fake files to test with
-	// if err := generateTestFiles("testdata", 10000); err != nil {
-	// 	fmt.Println("Error generating test files:", err)
-	// 	return
-	// }
-	bench := StartBenchmark()
+	// bench := StartBenchmark()
 
-	rootPath := "."
+	rootPath := "./testdir"
 	ignoreDirs := []string{".git"}
 
 	err := filepath.WalkDir(rootPath, func(path string, d fs.DirEntry, err error) error {
@@ -55,8 +47,8 @@ func main() {
 		fmt.Printf("Error walking the directory tree: %v\n", err)
 	}
 
-	bench.EndBenchmark(filesProcessed)
-	// print(store)
+	// bench.EndBenchmark(filesProcessed)
+	print(store)
 }
 
 func createFileInfo(path string) {
@@ -66,27 +58,18 @@ func createFileInfo(path string) {
 		return
 	}
 
-	fileInfo, err := os.Stat(path)
+	fileStats, err := os.Stat(path)
 	if err != nil {
 		fmt.Println("error while reading file stats", err)
 		return
 	}
 
-	data, exists := store[contentHash]
-	if exists {
-		fmt.Println("duplicate file:", path, "existing path:", data.path)
-		return
+	fileInfo := FileInfo{
+		size: fileStats.Size(),
+		path: path,
 	}
 
-	val := FileInfo{
-		size:        fileInfo.Size(),
-		name:        fileInfo.Name(),
-		path:        path,
-		nameHash:    hashFileName(fileInfo.Name()),
-		contentHash: contentHash,
-	}
-
-	store[contentHash] = val
+	store[contentHash] = append(store[contentHash], fileInfo)
 	filesProcessed++
 }
 
