@@ -12,10 +12,10 @@ import (
 
 type FileInfo struct {
 	size        int64
-	name        string
 	path        string
-	nameHash    string
 	contentHash string
+	name        string
+	nameHash    string
 }
 
 // stores the file name and its related info
@@ -32,19 +32,12 @@ func main() {
 		}
 
 		if d.IsDir() && slices.Contains(ignoreDirs, d.Name()) {
+			fmt.Println("skipping ignored directory", d.Name())
 			return fs.SkipDir
 		}
 
 		if !d.IsDir() {
-			key := hashFileContent(path)
-			val := createFileInfo(path)
-
-			data, exists := store[key]
-			if exists {
-				fmt.Println("Duplicate:", path, "existing path:", data.path)
-			} else {
-				store[key] = val
-			}
+			createFileInfo(path)
 		}
 
 		return nil
@@ -54,40 +47,56 @@ func main() {
 		fmt.Printf("Error walking the directory tree: %v\n", err)
 	}
 
-	// print(store)
+	print(store)
 }
 
-func createFileInfo(path string) FileInfo {
-	info, err := os.Stat(path)
+func createFileInfo(path string) {
+	contentHash, err := hashFileContent(path)
 	if err != nil {
-		fmt.Println("Error:", err)
-		return FileInfo{}
+		fmt.Println("error while creating file info", err)
+		return
 	}
 
-	return FileInfo{
-		size:        info.Size(),
-		name:        info.Name(),
-		path:        path,
-		nameHash:    hashFileName(info.Name()),
-		contentHash: hashFileContent(path),
+	fileInfo, err := os.Stat(path)
+	if err != nil {
+		fmt.Println("error while reading file stats", err)
+		return
 	}
+
+	data, exists := store[contentHash]
+	if exists {
+		fmt.Println("duplicate file:", path, "existing path:", data.path)
+		return
+	}
+
+	val := FileInfo{
+		size:        fileInfo.Size(),
+		name:        fileInfo.Name(),
+		path:        path,
+		nameHash:    hashFileName(fileInfo.Name()),
+		contentHash: contentHash,
+	}
+
+	store[contentHash] = val
 }
 
 func hashFileName(name string) string {
 	return fmt.Sprintf("%x", md5.Sum([]byte(name)))
 }
 
-func hashFileContent(path string) string {
+func hashFileContent(path string) (string, error) {
 	file, err := os.Open(path)
 	if err != nil {
-		return ""
+		fmt.Println("error opening file", err)
+		return "", err
 	}
 	defer file.Close()
 
 	hash := md5.New()
 	if _, err := io.Copy(hash, file); err != nil {
-		return ""
+		fmt.Println("error hashing file content", err)
+		return "", err
 	}
 
-	return fmt.Sprintf("%x", hash.Sum(nil))
+	return fmt.Sprintf("%x", hash.Sum(nil)), nil
 }
