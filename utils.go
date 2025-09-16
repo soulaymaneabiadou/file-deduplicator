@@ -2,54 +2,96 @@ package main
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"runtime"
 	"sort"
 	"time"
 )
 
-func printDuplicates(m map[string][]FileInfo) {
-	// Collect keys and sort them
+func printDuplicates(m map[string][]FileInfo, output string) {
+	// Collect keys for duplicates only
 	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-
-	dupGroups := 0
-	totalDupFiles := 0
-	var totalSize int64 = 0
-
-	// Print only duplicates
-	for _, k := range keys {
-		files := m[k]
+	for k, files := range m {
 		if len(files) > 1 {
-			dupGroups++
-			totalDupFiles += len(files)
-			fmt.Println(k)
-			for _, f := range files {
-				totalSize += f.size
-				fmt.Printf("    %s (%s)\n", f.path, formatSize(f.size))
-			}
-			fmt.Println()
+			keys = append(keys, k)
 		}
 	}
 
-	fmt.Printf("Found %d duplicated files totalling %s)\n", totalDupFiles, formatSize(totalSize))
+	// If there are no duplicates to be reported, return early
+	if len(keys) == 0 {
+		fmt.Println("No duplicates found.")
+		return
+	}
+	sort.Strings(keys)
+
+	var w io.Writer = os.Stdout
+	if output != "" {
+		f, err := os.Create(output)
+		if err != nil {
+			fmt.Printf("could not create output file: %v\n", err)
+			os.Exit(1)
+		}
+		defer f.Close()
+		w = f
+	}
+
+	isTerminal := isTTY(w)
+
+	for _, hash := range keys {
+		files := m[hash]
+
+		for _, f := range files {
+			size := fmt.Sprintf("%d", f.size)
+			if isTerminal {
+				size = formatSize(f.size)
+			}
+			fmt.Fprintf(w, "%s\t%s\t%s\n", hash, size, f.path)
+		}
+
+		if isTerminal {
+			fmt.Fprintln(w)
+		}
+	}
+
+	if isTerminal {
+		var totalFiles = 0
+		var totalSize int64 = 0
+
+		for _, k := range keys {
+			for _, f := range m[k] {
+				totalFiles++
+				totalSize += f.size
+			}
+		}
+
+		fmt.Fprintf(w, "Found %d duplicated files totalling %s.\n", totalFiles, formatSize(totalSize))
+	} else {
+		fmt.Fprintf(os.Stderr, "Report written to %s\n", output)
+	}
 }
 
 func formatSize(size int64) string {
 	const unit = 1024
 	if size < unit {
-		return fmt.Sprintf("%d B", size)
+		return fmt.Sprintf("%dB", size)
 	}
 	div, exp := int64(unit), 0
 	for n := size / unit; n >= unit; n /= unit {
 		div *= unit
 		exp++
 	}
-	return fmt.Sprintf("%.1f %cB",
-		float64(size)/float64(div), "KMGTPE"[exp])
+	return fmt.Sprintf("%.1f %cB", float64(size)/float64(div), "KMGTPE"[exp])
+}
+
+func isTTY(w io.Writer) bool {
+	f, ok := w.(*os.File)
+	if !ok {
+		// not a file AND not terminal(stdout)
+		return false
+	}
+
+	return f.Fd() == os.Stdout.Fd() || f.Fd() == os.Stderr.Fd()
 }
 
 func generateTestFiles(dir string, total int) error {
@@ -98,10 +140,10 @@ func StartBenchmark() Benchmark {
 
 func (b Benchmark) EndBenchmark(processed int) {
 	elapsed := time.Since(b.start)
-	fmt.Printf("Processed %d files in %s (%.2f files/sec)\n",
+	fmt.Printf("Processed %d files in %s (%.2f files/sec).\n",
 		processed, elapsed, float64(processed)/elapsed.Seconds())
 
 	var m runtime.MemStats
 	runtime.ReadMemStats(&m)
-	fmt.Printf("Memory in use: %.2f MB\n", float64(m.Alloc)/1024/1024)
+	fmt.Printf("Memory in use: %.2f MB.\n", float64(m.Alloc)/1024/1024)
 }

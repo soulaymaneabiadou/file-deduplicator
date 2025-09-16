@@ -31,6 +31,8 @@ func main() {
 	var rootPath = flag.String("path", ".", "the root directory to scan")
 	var ignoreDirsStr = flag.String("ignore", ".git", "a comma-separated list of directories to ignore")
 	var chanLength = flag.Int("queue-size", 100, "the number of concurrent workers to process files")
+	var output string
+	flag.StringVar(&output, "o", "", "write results to a file instead of stdout")
 	flag.Parse()
 
 	var ignoreDirs = strings.Split(*ignoreDirsStr, ",")
@@ -84,7 +86,7 @@ func main() {
 		filesProcessed++
 	}
 
-	printDuplicates(store)
+	printDuplicates(store, output)
 	bench.EndBenchmark(filesProcessed)
 }
 
