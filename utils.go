@@ -54,21 +54,20 @@ func printDuplicates(m map[string][]FileInfo, output string) {
 		}
 	}
 
+	var totalFiles = 0
+	var totalSize int64 = 0
 	if isTerminal {
-		var totalFiles = 0
-		var totalSize int64 = 0
-
 		for _, k := range keys {
 			for _, f := range m[k] {
 				totalFiles++
 				totalSize += f.size
 			}
 		}
-
-		fmt.Fprintf(w, "Found %d duplicated files totalling %s.\n", totalFiles, formatSize(totalSize))
 	} else {
 		fmt.Fprintf(os.Stderr, "Report written to %s\n", output)
 	}
+
+	fmt.Printf("Found %d duplicated files totalling %s.\n", totalFiles, formatSize(totalSize))
 }
 
 func formatSize(size int64) string {
