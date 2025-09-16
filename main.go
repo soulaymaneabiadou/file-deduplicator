@@ -103,13 +103,19 @@ func walkDirFunc(ignoreDirs []string, paths chan<- string) fs.WalkDirFunc {
 }
 
 func createFileInfo(id int, path string, results chan<- Result) {
-	contentHash, err := hashFileContent(path)
+	file, err := os.Open(path)
+	if err != nil {
+		return
+	}
+	defer file.Close()
+
+	contentHash, err := hashFileContent(file)
 	if err != nil {
 		results <- Result{err: fmt.Errorf("worker %d: error while hashing file content: %w", id, err)}
 		return
 	}
 
-	fileStats, err := os.Stat(path)
+	fileStats, err := file.Stat()
 	if err != nil {
 		results <- Result{err: fmt.Errorf("worker %d: error while getting file stats: %w", id, err)}
 		return
@@ -123,13 +129,7 @@ func createFileInfo(id int, path string, results chan<- Result) {
 	results <- Result{hash: contentHash, info: fileInfo}
 }
 
-func hashFileContent(path string) (string, error) {
-	file, err := os.Open(path)
-	if err != nil {
-		return "", err
-	}
-	defer file.Close()
-
+func hashFileContent(file *os.File) (string, error) {
 	hash := md5.New()
 	if _, err := io.Copy(hash, file); err != nil {
 		return "", err
