@@ -24,7 +24,7 @@ type Result struct {
 
 func main() {
 	bench := StartBenchmark()
-	
+
 	const rootPath = "."
 	const maxWorkers = 16
 	const chanLength = 100
@@ -82,24 +82,24 @@ func main() {
 
 func walkDirFunc(ignoreDirs []string, paths chan<- string) fs.WalkDirFunc {
 	return func(path string, d fs.DirEntry, err error) error {
-	// only log errors and not return them so we do not break the run
-	if err != nil {
-		fmt.Printf("error accessing path %q: %v\n", path, err)
+		// only log errors and not return them so we do not break the run
+		if err != nil {
+			fmt.Printf("error accessing path %q: %v\n", path, err)
+			return nil
+		}
+
+		// skip ignored directories
+		if d.IsDir() && slices.Contains(ignoreDirs, d.Name()) {
+			fmt.Println("skipping ignored directory", d.Name())
+			return fs.SkipDir
+		}
+
+		if !d.IsDir() {
+			paths <- path
+		}
+
 		return nil
 	}
-
-	// skip ignored directories
-	if d.IsDir() && slices.Contains(ignoreDirs, d.Name()) {
-		fmt.Println("skipping ignored directory", d.Name())
-		return fs.SkipDir
-	}
-
-	if !d.IsDir() {
-		paths <- path
-	}
-
-	return nil
-}
 }
 
 func createFileInfo(id int, path string, results chan<- Result) {
