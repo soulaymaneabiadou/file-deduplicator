@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"sync"
 )
 
 type FileInfo struct {
@@ -15,28 +16,76 @@ type FileInfo struct {
 	path string
 }
 
-// stores hashes with all of the duplicated files found
-var store = map[string][]FileInfo{}
-var filesProcessed int
-var ignoreDirs = []string{".git"}
+type Result struct {
+	hash string
+	info FileInfo
+	err  error
+}
 
 func main() {
-	// bench := StartBenchmark()
-	rootPath := "./testdir"
+	bench := StartBenchmark()
+	
+	const rootPath = "."
+	const maxWorkers = 16
+	const chanLength = 100
+	var ignoreDirs = []string{".git"}
 
-	err := filepath.WalkDir(rootPath, walkDirFunc)
-	if err != nil {
-		fmt.Printf("Error walking the directory tree: %v\n", err)
+	// a channel to contain the paths for found files by walking a dir
+	var paths = make(chan string, chanLength)
+	// a channel to contain the results by a worker
+	var results = make(chan Result, chanLength)
+	// stores hashes with all of the duplicated files found
+	var store = map[string][]FileInfo{}
+	var filesProcessed int
+
+	// worker pool to hash files for us
+	var wg sync.WaitGroup
+	for i := 0; i < maxWorkers; i++ {
+		wg.Add(1)
+		go func(id int) {
+			defer wg.Done()
+			for path := range paths {
+				createFileInfo(id, path, results)
+			}
+		}(i)
+	}
+
+	// producer: walks files and fills the paths channel
+	go func() {
+		_ = filepath.WalkDir(rootPath, walkDirFunc(ignoreDirs, paths))
+
+		// closing the channel tells the workers we are done collecting files
+		close(paths)
+	}()
+
+	// cleanup
+	go func() {
+		wg.Wait()
+		// we close the results channel as all workers are done
+		close(results)
+	}()
+
+	// we collect all results and fill the store
+	for res := range results {
+		if res.err != nil {
+			fmt.Println("worker error:", res.err)
+			continue
+		}
+
+		store[res.hash] = append(store[res.hash], res.info)
+		filesProcessed++
 	}
 
 	printDuplicates(store)
-	// bench.EndBenchmark(filesProcessed)
+	bench.EndBenchmark(filesProcessed)
 }
 
-func walkDirFunc(path string, d fs.DirEntry, err error) error {
+func walkDirFunc(ignoreDirs []string, paths chan<- string) fs.WalkDirFunc {
+	return func(path string, d fs.DirEntry, err error) error {
+	// only log errors and not return them so we do not break the run
 	if err != nil {
-		fmt.Printf("Error accessing path %q: %v\n", path, err)
-		return err
+		fmt.Printf("error accessing path %q: %v\n", path, err)
+		return nil
 	}
 
 	// skip ignored directories
@@ -46,22 +95,23 @@ func walkDirFunc(path string, d fs.DirEntry, err error) error {
 	}
 
 	if !d.IsDir() {
-		createFileInfo(path)
+		paths <- path
 	}
 
 	return nil
 }
+}
 
-func createFileInfo(path string) {
+func createFileInfo(id int, path string, results chan<- Result) {
 	contentHash, err := hashFileContent(path)
 	if err != nil {
-		fmt.Println("error while creating file info", err)
+		results <- Result{err: fmt.Errorf("worker %d: error while hashing file content: %w", id, err)}
 		return
 	}
 
 	fileStats, err := os.Stat(path)
 	if err != nil {
-		fmt.Println("error while reading file stats", err)
+		results <- Result{err: fmt.Errorf("worker %d: error while getting file stats: %w", id, err)}
 		return
 	}
 
@@ -70,21 +120,18 @@ func createFileInfo(path string) {
 		path: path,
 	}
 
-	store[contentHash] = append(store[contentHash], fileInfo)
-	filesProcessed++
+	results <- Result{hash: contentHash, info: fileInfo}
 }
 
 func hashFileContent(path string) (string, error) {
 	file, err := os.Open(path)
 	if err != nil {
-		fmt.Println("error opening file", err)
 		return "", err
 	}
 	defer file.Close()
 
 	hash := md5.New()
 	if _, err := io.Copy(hash, file); err != nil {
-		fmt.Println("error hashing file content", err)
 		return "", err
 	}
 

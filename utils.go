@@ -16,17 +16,40 @@ func printDuplicates(m map[string][]FileInfo) {
 	}
 	sort.Strings(keys)
 
+	dupGroups := 0
+	totalDupFiles := 0
+	var totalSize int64 = 0
+
 	// Print only duplicates
 	for _, k := range keys {
 		files := m[k]
 		if len(files) > 1 {
+			dupGroups++
+			totalDupFiles += len(files)
 			fmt.Println(k)
 			for _, f := range files {
-				fmt.Printf("    %s (size=%d)\n", f.path, f.size)
+				totalSize += f.size
+				fmt.Printf("    %s (%s)\n", f.path, formatSize(f.size))
 			}
 			fmt.Println()
 		}
 	}
+
+	fmt.Printf("Found %d duplicated files totalling %s)\n", totalDupFiles, formatSize(totalSize))
+}
+
+func formatSize(size int64) string {
+	const unit = 1024
+	if size < unit {
+		return fmt.Sprintf("%d B", size)
+	}
+	div, exp := int64(unit), 0
+	for n := size / unit; n >= unit; n /= unit {
+		div *= unit
+		exp++
+	}
+	return fmt.Sprintf("%.1f %cB",
+		float64(size)/float64(div), "KMGTPE"[exp])
 }
 
 func generateTestFiles(dir string, total int) error {
