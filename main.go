@@ -86,7 +86,11 @@ func main() {
 		filesProcessed++
 	}
 
-	printDuplicates(store, output)
+	err := printDuplicates(store, output)
+	if err != nil {
+		fmt.Printf("could not print duplicates: %v\n", err)
+	}
+
 	bench.EndBenchmark(filesProcessed)
 }
 
@@ -100,7 +104,7 @@ func walkDirFunc(ignoreDirs []string, paths chan<- string) fs.WalkDirFunc {
 
 		// skip ignored directories
 		if d.IsDir() && slices.Contains(ignoreDirs, d.Name()) {
-			fmt.Println("skipping ignored directory", d.Name())
+		  fmt.Println("skipping ignored directory", d.Name())
 			return fs.SkipDir
 		}
 

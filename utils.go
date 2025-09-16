@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-func printDuplicates(m map[string][]FileInfo, output string) {
+func printDuplicates(m map[string][]FileInfo, output string) error {
 	// Collect keys for duplicates only
 	keys := make([]string, 0, len(m))
 	for k, files := range m {
@@ -21,7 +21,7 @@ func printDuplicates(m map[string][]FileInfo, output string) {
 	// If there are no duplicates to be reported, return early
 	if len(keys) == 0 {
 		fmt.Println("No duplicates found.")
-		return
+		return nil
 	}
 	sort.Strings(keys)
 
@@ -29,8 +29,7 @@ func printDuplicates(m map[string][]FileInfo, output string) {
 	if output != "" {
 		f, err := os.Create(output)
 		if err != nil {
-			fmt.Printf("could not create output file: %v\n", err)
-			os.Exit(1)
+			return fmt.Errorf("could not create output file: %w\n", err)
 		}
 		defer f.Close()
 		w = f
@@ -63,6 +62,7 @@ func printDuplicates(m map[string][]FileInfo, output string) {
 	}
 
 	fmt.Printf("Found %d duplicated files totalling %s.\n", totalFiles, formatSize(totalSize))
+	return nil
 }
 
 func formatSize(size int64) string {
