@@ -25,30 +25,32 @@ func main() {
 	rootPath := "./testdir"
 	ignoreDirs := []string{".git"}
 
-	err := filepath.WalkDir(rootPath, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			fmt.Printf("Error accessing path %q: %v\n", path, err)
-			return err
-		}
-
-		if d.IsDir() && slices.Contains(ignoreDirs, d.Name()) {
-			fmt.Println("skipping ignored directory", d.Name())
-			return fs.SkipDir
-		}
-
-		if !d.IsDir() {
-			createFileInfo(path)
-		}
-
-		return nil
-	})
-
+	err := filepath.WalkDir(rootPath, walkDirFunc)
 	if err != nil {
 		fmt.Printf("Error walking the directory tree: %v\n", err)
 	}
 
-	// bench.EndBenchmark(filesProcessed)
 	print(store)
+	// bench.EndBenchmark(filesProcessed)
+}
+
+func walkDirFunc(path string, d fs.DirEntry, err error) error {
+	if err != nil {
+		fmt.Printf("Error accessing path %q: %v\n", path, err)
+		return err
+	}
+
+	// skip ignored directories
+	if d.IsDir() && slices.Contains(ignoreDirs, d.Name()) {
+		fmt.Println("skipping ignored directory", d.Name())
+		return fs.SkipDir
+	}
+
+	if !d.IsDir() {
+		createFileInfo(path)
+	}
+
+	return nil
 }
 
 func createFileInfo(path string) {
