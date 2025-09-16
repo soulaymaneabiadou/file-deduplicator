@@ -36,12 +36,16 @@ func printDuplicates(m map[string][]FileInfo, output string) {
 		w = f
 	}
 
+	var totalFiles = 0
+	var totalSize int64 = 0
 	isTerminal := isTTY(w)
 
 	for _, hash := range keys {
 		files := m[hash]
 
+		totalFiles += len(files)
 		for _, f := range files {
+			totalSize += f.size
 			size := fmt.Sprintf("%d", f.size)
 			if isTerminal {
 				size = formatSize(f.size)
@@ -54,16 +58,7 @@ func printDuplicates(m map[string][]FileInfo, output string) {
 		}
 	}
 
-	var totalFiles = 0
-	var totalSize int64 = 0
-	if isTerminal {
-		for _, k := range keys {
-			for _, f := range m[k] {
-				totalFiles++
-				totalSize += f.size
-			}
-		}
-	} else {
+	if !isTerminal {
 		fmt.Fprintf(os.Stderr, "Report written to %s\n", output)
 	}
 
