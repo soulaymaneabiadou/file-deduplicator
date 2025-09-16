@@ -2,12 +2,14 @@ package main
 
 import (
 	"crypto/md5"
+	"flag"
 	"fmt"
 	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 )
 
@@ -25,22 +27,28 @@ type Result struct {
 func main() {
 	bench := StartBenchmark()
 
-	const rootPath = "."
-	const maxWorkers = 16
-	const chanLength = 100
-	var ignoreDirs = []string{".git"}
+	var maxWorkers = flag.Int("workers", 16, "the number of concurrent workers to process files")
+	var rootPath = flag.String("path", ".", "the root directory to scan")
+	var ignoreDirsStr = flag.String("ignore", ".git", "a comma-separated list of directories to ignore")
+	var chanLength = flag.Int("queue-size", 100, "the number of concurrent workers to process files")
+	flag.Parse()
+
+	var ignoreDirs = strings.Split(*ignoreDirsStr, ",")
+	for i := range ignoreDirs {
+		ignoreDirs[i] = strings.TrimSpace(ignoreDirs[i])
+	}
 
 	// a channel to contain the paths for found files by walking a dir
-	var paths = make(chan string, chanLength)
+	var paths = make(chan string, *chanLength)
 	// a channel to contain the results by a worker
-	var results = make(chan Result, chanLength)
+	var results = make(chan Result, *chanLength)
 	// stores hashes with all of the duplicated files found
 	var store = map[string][]FileInfo{}
 	var filesProcessed int
 
 	// worker pool to hash files for us
 	var wg sync.WaitGroup
-	for i := 0; i < maxWorkers; i++ {
+	for i := 0; i < *maxWorkers; i++ {
 		wg.Add(1)
 		go func(id int) {
 			defer wg.Done()
@@ -52,7 +60,7 @@ func main() {
 
 	// producer: walks files and fills the paths channel
 	go func() {
-		_ = filepath.WalkDir(rootPath, walkDirFunc(ignoreDirs, paths))
+		_ = filepath.WalkDir(*rootPath, walkDirFunc(ignoreDirs, paths))
 
 		// closing the channel tells the workers we are done collecting files
 		close(paths)
