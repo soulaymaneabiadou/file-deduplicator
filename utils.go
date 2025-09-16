@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-func print(m map[string][]FileInfo) {
+func printDuplicates(m map[string][]FileInfo) {
 	// Collect keys and sort them
 	keys := make([]string, 0, len(m))
 	for k := range m {
@@ -20,9 +20,9 @@ func print(m map[string][]FileInfo) {
 	for _, k := range keys {
 		files := m[k]
 		if len(files) > 1 {
-			fmt.Printf("Hash: %s\n", k)
-			for i, f := range files {
-				fmt.Printf("  [%d] %s (size=%d)\n", i, f.path, f.size)
+			fmt.Println(k)
+			for _, f := range files {
+				fmt.Printf("    %s (size=%d)\n", f.path, f.size)
 			}
 			fmt.Println()
 		}

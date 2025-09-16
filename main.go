@@ -18,19 +18,18 @@ type FileInfo struct {
 // stores hashes with all of the duplicated files found
 var store = map[string][]FileInfo{}
 var filesProcessed int
+var ignoreDirs = []string{".git"}
 
 func main() {
 	// bench := StartBenchmark()
-
 	rootPath := "./testdir"
-	ignoreDirs := []string{".git"}
 
 	err := filepath.WalkDir(rootPath, walkDirFunc)
 	if err != nil {
 		fmt.Printf("Error walking the directory tree: %v\n", err)
 	}
 
-	print(store)
+	printDuplicates(store)
 	// bench.EndBenchmark(filesProcessed)
 }
 
