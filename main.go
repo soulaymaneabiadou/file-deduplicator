@@ -57,6 +57,9 @@ func main() {
 	// print nice formatted info before starting to work
 	printHeader(*rootPath, output, ignoreDirs, *maxWorkers, *chanLength)
 
+	stopSpinner := make(chan struct{})
+	go startSpinner("Scanning for duplicate files...", stopSpinner)
+
 	// worker pool to hash files for us
 	var wg sync.WaitGroup
 	for i := 0; i < *maxWorkers; i++ {
@@ -94,6 +97,8 @@ func main() {
 		store[res.hash] = append(store[res.hash], res.info)
 		filesProcessed++
 	}
+
+	close(stopSpinner)
 
 	err := printDuplicates(store, output)
 	if err != nil {

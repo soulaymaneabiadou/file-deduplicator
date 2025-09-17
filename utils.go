@@ -107,7 +107,6 @@ func printHeader(rootPath string, output string, ignoreDirs []string, maxWorkers
 	fmt.Fprintf(os.Stderr, "%sWorkers:%s %d\n", green, reset, maxWorkers)
 	fmt.Fprintf(os.Stderr, "%sQueue size:%s %d\n", green, reset, queueSize)
 	fmt.Fprintf(os.Stderr, "%sOutput:%s %s\n", red, reset, output)
-	fmt.Println("Scanning for duplicate files...\n")
 }
 
 func printUsage() {
@@ -124,6 +123,24 @@ func isTTY(w io.Writer) bool {
 	}
 
 	return f.Fd() == os.Stdout.Fd() || f.Fd() == os.Stderr.Fd()
+}
+
+func startSpinner(msg string, done <-chan struct{}) {
+    frames := []rune{'⠋','⠙','⠹','⠸','⠼','⠴','⠦','⠧','⠇','⠏'}
+    i := 0
+    ticker := time.NewTicker(100 * time.Millisecond)
+    defer ticker.Stop()
+
+    for {
+        select {
+        case <-done:
+						fmt.Println("\n")
+            return
+        case <-ticker.C:
+            fmt.Printf("\r%s %c", msg, frames[i])
+            i = (i + 1) % len(frames)
+        }
+    }
 }
 
 func generateTestFiles(dir string, total int) error {
