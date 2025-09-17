@@ -78,6 +78,44 @@ func formatSize(size int64) string {
 	return fmt.Sprintf("%.1f %cB", float64(size)/float64(div), "KMGTPE"[exp])
 }
 
+const (
+	red    = "\033[31m"
+	green  = "\033[32m"
+	yellow = "\033[33m"
+	blue   = "\033[34m"
+	reset  = "\033[0m"
+)
+
+const header = `
+██████╗ ███████╗██████╗ ██╗   ██╗██████╗ 
+██╔══██╗██╔════╝██╔══██╗██║   ██║██╔══██╗
+██║  ██║█████╗  ██║  ██║██║   ██║██████╔╝
+██║  ██║██╔══╝  ██║  ██║██║   ██║██╔═══╝ 
+██████╔╝███████╗██████╔╝╚██████╔╝██║     
+╚═════╝ ╚══════╝╚═════╝  ╚═════╝ ╚═╝
+`
+
+// printHeader prints ASCII art and configuration info
+func printHeader(rootPath string, output string, ignoreDirs []string, maxWorkers, queueSize int) {
+	if output == "" {
+		output = "Stdout"
+	}
+
+	fmt.Println(header)
+	fmt.Fprintf(os.Stderr, "%sRoot path:%s %s\n", blue, reset, rootPath)
+	fmt.Fprintf(os.Stderr, "%sIgnored dirs:%s %v\n", yellow, reset, ignoreDirs)
+	fmt.Fprintf(os.Stderr, "%sWorkers:%s %d\n", green, reset, maxWorkers)
+	fmt.Fprintf(os.Stderr, "%sQueue size:%s %d\n", green, reset, queueSize)
+	fmt.Fprintf(os.Stderr, "%sOutput:%s %s\n", red, reset, output)
+	fmt.Println("Scanning for duplicate files...\n")
+}
+
+func printUsage() {
+	fmt.Fprintf(os.Stderr, header+"\n")
+	fmt.Fprintf(os.Stderr, "Find duplicate files within a given directory.\n\n")
+	fmt.Fprintf(os.Stderr, "Usage: dedup [options]\n\n")
+}
+
 func isTTY(w io.Writer) bool {
 	f, ok := w.(*os.File)
 	if !ok {

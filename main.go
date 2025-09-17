@@ -33,13 +33,19 @@ func main() {
 	var chanLength = flag.Int("queue-size", 100, "the number of concurrent workers to process files")
 	var output string
 	flag.StringVar(&output, "o", "", "write results to a file instead of stdout")
+
+	flag.Usage = func() {
+		printUsage()
+		fmt.Fprintf(os.Stderr, "Options:\n")
+		flag.PrintDefaults()
+	}
+
 	flag.Parse()
 
 	var ignoreDirs = strings.Split(*ignoreDirsStr, ",")
 	for i := range ignoreDirs {
 		ignoreDirs[i] = strings.TrimSpace(ignoreDirs[i])
 	}
-
 	// a channel to contain the paths for found files by walking a dir
 	var paths = make(chan string, *chanLength)
 	// a channel to contain the results by a worker
@@ -47,6 +53,9 @@ func main() {
 	// stores hashes with all of the duplicated files found
 	var store = map[string][]FileInfo{}
 	var filesProcessed int
+
+	// print nice formatted info before starting to work
+	printHeader(*rootPath, output, ignoreDirs, *maxWorkers, *chanLength)
 
 	// worker pool to hash files for us
 	var wg sync.WaitGroup
@@ -104,7 +113,6 @@ func walkDirFunc(ignoreDirs []string, paths chan<- string) fs.WalkDirFunc {
 
 		// skip ignored directories
 		if d.IsDir() && slices.Contains(ignoreDirs, d.Name()) {
-		  fmt.Println("skipping ignored directory", d.Name())
 			return fs.SkipDir
 		}
 
