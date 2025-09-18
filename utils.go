@@ -126,21 +126,21 @@ func isTTY(w io.Writer) bool {
 }
 
 func startSpinner(msg string, done <-chan struct{}) {
-    frames := []rune{'⠋','⠙','⠹','⠸','⠼','⠴','⠦','⠧','⠇','⠏'}
-    i := 0
-    ticker := time.NewTicker(100 * time.Millisecond)
-    defer ticker.Stop()
+	frames := []rune{'⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'}
+	i := 0
+	ticker := time.NewTicker(100 * time.Millisecond)
+	defer ticker.Stop()
 
-    for {
-        select {
-        case <-done:
-						fmt.Println("\n")
-            return
-        case <-ticker.C:
-            fmt.Printf("\r%s %c", msg, frames[i])
-            i = (i + 1) % len(frames)
-        }
-    }
+	for {
+		select {
+		case <-done:
+			fmt.Println("\n")
+			return
+		case <-ticker.C:
+			fmt.Printf("\r%s %c", msg, frames[i])
+			i = (i + 1) % len(frames)
+		}
+	}
 }
 
 func generateTestFiles(dir string, total int) error {
