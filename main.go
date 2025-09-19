@@ -100,7 +100,7 @@ func main() {
 
 	close(stopSpinner)
 
-	err := printDuplicates(store, output)
+	_, err := printDuplicates(store, output)
 	if err != nil {
 		fmt.Printf("could not print duplicates: %v\n", err)
 	}

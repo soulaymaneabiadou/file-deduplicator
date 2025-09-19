@@ -58,7 +58,6 @@ func startSpinner(msg string, done <-chan struct{}) {
 	for {
 		select {
 		case <-done:
-			fmt.Println("\n")
 			return
 		case <-ticker.C:
 			fmt.Printf("\r%s %c", msg, frames[i])
@@ -87,7 +86,7 @@ func printUsage() {
 	fmt.Fprintf(os.Stderr, "Usage: dedup [options]\n\n")
 }
 
-func printDuplicates(m map[string][]FileInfo, output string) error {
+func printDuplicates(m map[string][]FileInfo, output string) (bool, error) {
 	// Collect keys for duplicates only
 	keys := make([]string, 0, len(m))
 	for k, files := range m {
@@ -96,10 +95,13 @@ func printDuplicates(m map[string][]FileInfo, output string) error {
 		}
 	}
 
+	// this line just adds some separation for the output.
+	fmt.Println()
+
 	// If there are no duplicates to be reported, return early
 	if len(keys) == 0 {
-		fmt.Println("No duplicates found.")
-		return nil
+		fmt.Printf("%sNo duplicates found.%s\n", green, reset)
+		return false, nil
 	}
 	sort.Strings(keys)
 
@@ -107,7 +109,7 @@ func printDuplicates(m map[string][]FileInfo, output string) error {
 	if output != "" {
 		f, err := os.Create(output)
 		if err != nil {
-			return fmt.Errorf("could not create output file: %w\n", err)
+			return true, fmt.Errorf("could not create output file: %w\n", err)
 		}
 		defer f.Close()
 		w = f
@@ -140,10 +142,13 @@ func printDuplicates(m map[string][]FileInfo, output string) error {
 	}
 
 	fmt.Printf("Found %d duplicated files totalling %s.\n", totalFiles, formatSize(totalSize))
-	return nil
+	return true, nil
 }
 
-func generateTestFiles(dir string, total int) error {
+func generateTestFiles() error {
+	dir := "testdata"
+	total := 10000
+
 	if err := os.MkdirAll(dir, 0755); err != nil {
 		return err
 	}
