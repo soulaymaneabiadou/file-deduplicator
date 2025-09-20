@@ -25,12 +25,15 @@ type Result struct {
 }
 
 func main() {
+	generateTestFiles()
 	bench := StartBenchmark()
 
 	var maxWorkers = flag.Int("workers", 16, "the number of concurrent workers to process files")
 	var rootPath = flag.String("path", ".", "the root directory to scan")
 	var ignoreDirsStr = flag.String("ignore", ".git", "a comma-separated list of directories to ignore")
-	var chanLength = flag.Int("queue-size", 100, "the number of concurrent workers to process files")
+	var chanLength = flag.Int("queue-size", 100, "the buffer size for file queue")
+	var deleteDups = flag.Bool("delete", false, "delete all of the duplicates found while keeping the first file only")
+	var dryRun = flag.Bool("dry-run", false, "display the would be deleted files (works only if --delete flag is set)")
 	var output string
 	flag.StringVar(&output, "o", "", "write results to a file instead of stdout")
 
@@ -56,6 +59,11 @@ func main() {
 
 	// print nice formatted info before starting to work
 	printHeader(*rootPath, output, ignoreDirs, *maxWorkers, *chanLength)
+
+	// print this line after the header so it is nicely ordered
+	if *dryRun && !*deleteDups {
+		fmt.Printf("\n%s--dry-run has no effect without --delete%s\n\n", yellow, reset)
+	}
 
 	stopSpinner := make(chan struct{})
 	go startSpinner("Scanning for duplicate files...", stopSpinner)
@@ -100,9 +108,35 @@ func main() {
 
 	close(stopSpinner)
 
-	_, err := printDuplicates(store, output)
+	foundDups, err := printDuplicates(store, output)
 	if err != nil {
 		fmt.Printf("could not print duplicates: %v\n", err)
+	}
+
+	if *deleteDups && foundDups {
+		msg := ""
+		if !*dryRun {
+			msg = fmt.Sprintf("%sDeleting duplicate files (keeping the shallowest one)...%s", red, reset)
+		} else {
+			msg = fmt.Sprintf("\n")
+		}
+
+		delSpinner := make(chan struct{})
+		go startSpinner(msg, delSpinner)
+
+		deletedCount, deletedSize, err := deleteDuplicates(store, *dryRun)
+
+		close(delSpinner)
+
+		if err != nil {
+			fmt.Printf("could not delete duplicates: %v\n", err)
+		} else if deletedCount > 0 {
+			if !*dryRun {
+				fmt.Fprintf(os.Stderr, "\n%sDeleted %d duplicate files, saving %s.%s\n", green, deletedCount, formatSize(deletedSize), reset)
+			} else {
+				fmt.Fprintf(os.Stderr, "%sDry run complete: %d files would be deleted, saving %s.%s\n", green, deletedCount, formatSize(deletedSize), reset)
+			}
+		}
 	}
 
 	bench.EndBenchmark(filesProcessed)
@@ -112,7 +146,7 @@ func walkDirFunc(ignoreDirs []string, paths chan<- string) fs.WalkDirFunc {
 	return func(path string, d fs.DirEntry, err error) error {
 		// only log errors and not return them so we do not break the run
 		if err != nil {
-			fmt.Printf("error accessing path %q: %v\n", path, err)
+			fmt.Fprintf(os.Stderr, "walker: error accessing path %q: %v\n", path, err)
 			return nil
 		}
 
@@ -132,6 +166,7 @@ func walkDirFunc(ignoreDirs []string, paths chan<- string) fs.WalkDirFunc {
 func createFileInfo(id int, path string, results chan<- Result) {
 	file, err := os.Open(path)
 	if err != nil {
+		results <- Result{err: fmt.Errorf("worker %d: error while opening file %s: %w", id, path, err)}
 		return
 	}
 	defer file.Close()

@@ -4,8 +4,10 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"runtime"
 	"sort"
+	"strings"
 	"time"
 )
 
@@ -143,6 +145,63 @@ func printDuplicates(m map[string][]FileInfo, output string) (bool, error) {
 
 	fmt.Printf("Found %d duplicated files totalling %s.\n", totalFiles, formatSize(totalSize))
 	return true, nil
+}
+
+func deleteDuplicates(store map[string][]FileInfo, dryRun bool) (int, int64, error) {
+	var deletedCount int
+	var deletedSize int64
+	var errs []string
+
+	for _, files := range store {
+		if len(files) <= 1 {
+			continue
+		}
+
+		keep := pickFileToKeep(files)
+
+		for _, f := range files {
+			if f.path == keep.path {
+				continue
+			}
+
+			deletedCount++
+			deletedSize += f.size
+
+			if dryRun {
+				fmt.Printf("%s%s would be deleted.%s\n", yellow, f.path, reset)
+				continue
+			}
+
+			if err := os.Remove(f.path); err != nil {
+				errs = append(errs, fmt.Sprintf("%s: %v", f.path, err))
+			}
+		}
+	}
+
+	if dryRun {
+		fmt.Println()
+	}
+
+	var err error = nil
+	if len(errs) > 0 {
+		err = fmt.Errorf("%sfailed to delete %d file(s):\n%s%s", red, len(errs), strings.Join(errs, "\n"), reset)
+	}
+
+	return deletedCount, deletedSize, err
+}
+
+func pickFileToKeep(files []FileInfo) FileInfo {
+	keep := files[0]
+	for _, f := range files[1:] {
+		if pathDepth(f.path) < pathDepth(keep.path) {
+			keep = f
+		}
+	}
+	return keep
+}
+
+func pathDepth(p string) int {
+	return strings.Count(filepath.Clean(p), string(os.PathSeparator))
 }
 
 func generateTestFiles() error {
