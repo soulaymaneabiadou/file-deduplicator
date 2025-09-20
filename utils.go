@@ -98,7 +98,7 @@ func printUsage() {
 	fmt.Fprintf(os.Stderr, "Usage: dedup [options]\n\n")
 }
 
-func printDuplicates(m map[string][]FileInfo, output string) (bool, error) {
+func printDuplicates(m map[string][]FileInfo, output string, verbose bool) (bool, error) {
 	// Collect keys for duplicates only
 	keys := make([]string, 0, len(m))
 	for k, files := range m {
@@ -117,7 +117,7 @@ func printDuplicates(m map[string][]FileInfo, output string) (bool, error) {
 	}
 	sort.Strings(keys)
 
-	var w io.Writer = os.Stdout
+	var w io.Writer = io.Discard
 	if output != "" {
 		f, err := os.Create(output)
 		if err != nil {
@@ -125,6 +125,8 @@ func printDuplicates(m map[string][]FileInfo, output string) (bool, error) {
 		}
 		defer f.Close()
 		w = f
+	} else if verbose {
+		w = os.Stdout
 	}
 
 	var totalFiles = 0
@@ -157,7 +159,7 @@ func printDuplicates(m map[string][]FileInfo, output string) (bool, error) {
 	return true, nil
 }
 
-func deleteDuplicates(store map[string][]FileInfo, dryRun bool, keep string) (int, int64, error) {
+func deleteDuplicates(store map[string][]FileInfo, dryRun bool, keep string, verbose bool) (int, int64, error) {
 	var deletedCount int
 	var deletedSize int64
 	var errs []string
@@ -167,7 +169,7 @@ func deleteDuplicates(store map[string][]FileInfo, dryRun bool, keep string) (in
 			continue
 		}
 
-		keep := pickFileToKeep(files, KeepStrategy(keep))
+		keep := pickFileToKeep(files, KeepStrategy(keep), verbose)
 
 		for _, f := range files {
 			if f.path == keep.path {
@@ -178,7 +180,10 @@ func deleteDuplicates(store map[string][]FileInfo, dryRun bool, keep string) (in
 			deletedSize += f.size
 
 			if dryRun {
-				fmt.Fprintf(os.Stderr, "%s%s would be deleted.%s\n", yellow, f.path, reset)
+				if verbose {
+					fmt.Fprintf(os.Stderr, "%s%s would be deleted.%s\n", yellow, f.path, reset)
+				}
+
 				continue
 			}
 
@@ -188,7 +193,7 @@ func deleteDuplicates(store map[string][]FileInfo, dryRun bool, keep string) (in
 		}
 	}
 
-	if dryRun {
+	if dryRun && verbose {
 		fmt.Fprintln(os.Stderr)
 	}
 
@@ -200,7 +205,7 @@ func deleteDuplicates(store map[string][]FileInfo, dryRun bool, keep string) (in
 	return deletedCount, deletedSize, err
 }
 
-func pickFileToKeep(files []FileInfo, strategy KeepStrategy) FileInfo {
+func pickFileToKeep(files []FileInfo, strategy KeepStrategy, verbose bool) FileInfo {
 	// keeping the first by default
 	keep := files[0]
 	strat := ""
@@ -233,7 +238,9 @@ func pickFileToKeep(files []FileInfo, strategy KeepStrategy) FileInfo {
 		}
 	}
 
-	fmt.Fprintf(os.Stderr, "%sKeeping %s (%s)%s\n", green, keep.path, strat, reset)
+	if verbose {
+		fmt.Fprintf(os.Stderr, "%sKeeping %s (%s)%s\n", green, keep.path, strat, reset)
+	}
 
 	return keep
 }

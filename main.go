@@ -25,6 +25,7 @@ type Result struct {
 }
 
 func main() {
+	// generateTestFiles()
 	bench := StartBenchmark()
 
 	var maxWorkers = flag.Int("workers", 16, "the number of concurrent workers to process files")
@@ -35,6 +36,7 @@ func main() {
 	var dryRun = flag.Bool("dry-run", false, "display the would be deleted files (works only if --delete flag is set)")
 	var output = flag.String("o", "", "write results to a file instead of stdout")
 	var keep = flag.String("keep", "shallowest", "the strategy to decide what file to keep, possible values: shallowest, first, lexical")
+	var verbose = flag.Bool("verbose", false, "show detailed duplicate and deletion logs; without this, only summary info is printed (ignored if -o is set)")
 
 	flag.Usage = func() {
 		printUsage()
@@ -113,7 +115,7 @@ func main() {
 
 	close(stopSpinner)
 
-	foundDups, err := printDuplicates(store, *output)
+	foundDups, err := printDuplicates(store, *output, *verbose)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "could not print duplicates: %v\n", err)
 	}
@@ -129,7 +131,7 @@ func main() {
 		delSpinner := make(chan struct{})
 		go startSpinner(msg, delSpinner)
 
-		deletedCount, deletedSize, err := deleteDuplicates(store, *dryRun, *keep)
+		deletedCount, deletedSize, err := deleteDuplicates(store, *dryRun, *keep, *verbose)
 
 		close(delSpinner)
 
