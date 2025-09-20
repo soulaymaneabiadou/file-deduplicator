@@ -63,6 +63,7 @@ func main() {
 	// stores hashes with all of the duplicated files found
 	var store = map[string][]FileInfo{}
 	var filesProcessed int
+	var storeMutex sync.Mutex
 
 	// print nice formatted info before starting to work
 	printHeader(*rootPath, *output, ignoreDirs, *maxWorkers, *chanLength)
@@ -109,7 +110,9 @@ func main() {
 			continue
 		}
 
+		storeMutex.Lock()
 		store[res.hash] = append(store[res.hash], res.info)
+		storeMutex.Unlock()
 		filesProcessed++
 	}
 
