@@ -25,7 +25,6 @@ type Result struct {
 }
 
 func main() {
-	generateTestFiles()
 	bench := StartBenchmark()
 
 	var maxWorkers = flag.Int("workers", 16, "the number of concurrent workers to process files")
@@ -34,16 +33,22 @@ func main() {
 	var chanLength = flag.Int("queue-size", 100, "the buffer size for file queue")
 	var deleteDups = flag.Bool("delete", false, "delete all of the duplicates found while keeping the first file only")
 	var dryRun = flag.Bool("dry-run", false, "display the would be deleted files (works only if --delete flag is set)")
-	var output string
-	flag.StringVar(&output, "o", "", "write results to a file instead of stdout")
+	var output = flag.String("o", "", "write results to a file instead of stdout")
+	var keep = flag.String("keep", "shallowest", "the strategy to decide what file to keep, possible values: shallowest, first, lexical")
 
 	flag.Usage = func() {
 		printUsage()
-		fmt.Fprintf(os.Stderr, "Options:\n")
+		fmt.Fprintln(os.Stderr, "Options:")
 		flag.PrintDefaults()
 	}
 
 	flag.Parse()
+
+	// validation
+	if *keep != "" && (*keep != "shallowest" && *keep != "first" && *keep != "lexical" && *keep != "newest" && *keep != "oldest") {
+		fmt.Fprintf(os.Stderr, "%sInvalid `--keep` value, only supported values: shallowest, first, lexical%s\n", red, reset)
+		os.Exit(1)
+	}
 
 	var ignoreDirs = strings.Split(*ignoreDirsStr, ",")
 	for i := range ignoreDirs {
@@ -58,11 +63,11 @@ func main() {
 	var filesProcessed int
 
 	// print nice formatted info before starting to work
-	printHeader(*rootPath, output, ignoreDirs, *maxWorkers, *chanLength)
+	printHeader(*rootPath, *output, ignoreDirs, *maxWorkers, *chanLength)
 
 	// print this line after the header so it is nicely ordered
 	if *dryRun && !*deleteDups {
-		fmt.Printf("\n%s--dry-run has no effect without --delete%s\n\n", yellow, reset)
+		fmt.Fprintf(os.Stderr, "\n%s--dry-run has no effect without --delete%s\n\n", yellow, reset)
 	}
 
 	stopSpinner := make(chan struct{})
@@ -98,7 +103,7 @@ func main() {
 	// we collect all results and fill the store
 	for res := range results {
 		if res.err != nil {
-			fmt.Println("worker error:", res.err)
+			fmt.Fprintf(os.Stderr, "worker error: %v\n", res.err)
 			continue
 		}
 
@@ -108,9 +113,9 @@ func main() {
 
 	close(stopSpinner)
 
-	foundDups, err := printDuplicates(store, output)
+	foundDups, err := printDuplicates(store, *output)
 	if err != nil {
-		fmt.Printf("could not print duplicates: %v\n", err)
+		fmt.Fprintf(os.Stderr, "could not print duplicates: %v\n", err)
 	}
 
 	if *deleteDups && foundDups {
@@ -124,12 +129,12 @@ func main() {
 		delSpinner := make(chan struct{})
 		go startSpinner(msg, delSpinner)
 
-		deletedCount, deletedSize, err := deleteDuplicates(store, *dryRun)
+		deletedCount, deletedSize, err := deleteDuplicates(store, *dryRun, *keep)
 
 		close(delSpinner)
 
 		if err != nil {
-			fmt.Printf("could not delete duplicates: %v\n", err)
+			fmt.Fprintf(os.Stderr, "could not delete duplicates: %v\n", err)
 		} else if deletedCount > 0 {
 			if !*dryRun {
 				fmt.Fprintf(os.Stderr, "\n%sDeleted %d duplicate files, saving %s.%s\n", green, deletedCount, formatSize(deletedSize), reset)

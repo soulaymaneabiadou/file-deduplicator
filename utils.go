@@ -11,6 +11,16 @@ import (
 	"time"
 )
 
+type KeepStrategy string
+
+const (
+	KeepShallowest KeepStrategy = "shallowest"
+	KeepLexical    KeepStrategy = "lexical"
+	KeepFirst      KeepStrategy = "first"
+	KeepNewest     KeepStrategy = "newest"
+	KeepOldest     KeepStrategy = "oldest"
+)
+
 const (
 	red    = "\033[31m"
 	green  = "\033[32m"
@@ -62,7 +72,7 @@ func startSpinner(msg string, done <-chan struct{}) {
 		case <-done:
 			return
 		case <-ticker.C:
-			fmt.Printf("\r%s %c", msg, frames[i])
+			fmt.Fprintf(os.Stderr, "\r%s %c", msg, frames[i])
 			i = (i + 1) % len(frames)
 		}
 	}
@@ -74,7 +84,7 @@ func printHeader(rootPath string, output string, ignoreDirs []string, maxWorkers
 		output = "Stdout"
 	}
 
-	fmt.Println(header)
+	fmt.Fprintln(os.Stderr, header)
 	fmt.Fprintf(os.Stderr, "%sRoot path:%s %s\n", blue, reset, rootPath)
 	fmt.Fprintf(os.Stderr, "%sIgnored dirs:%s %v\n", yellow, reset, ignoreDirs)
 	fmt.Fprintf(os.Stderr, "%sWorkers:%s %d\n", green, reset, maxWorkers)
@@ -83,7 +93,7 @@ func printHeader(rootPath string, output string, ignoreDirs []string, maxWorkers
 }
 
 func printUsage() {
-	fmt.Fprintf(os.Stderr, header+"\n")
+	fmt.Fprintln(os.Stderr, header)
 	fmt.Fprintf(os.Stderr, "Find duplicate files within a given directory.\n\n")
 	fmt.Fprintf(os.Stderr, "Usage: dedup [options]\n\n")
 }
@@ -98,11 +108,11 @@ func printDuplicates(m map[string][]FileInfo, output string) (bool, error) {
 	}
 
 	// this line just adds some separation for the output.
-	fmt.Println()
+	fmt.Fprintln(os.Stderr)
 
 	// If there are no duplicates to be reported, return early
 	if len(keys) == 0 {
-		fmt.Printf("%sNo duplicates found.%s\n", green, reset)
+		fmt.Fprintf(os.Stderr, "%sNo duplicates found.%s\n", green, reset)
 		return false, nil
 	}
 	sort.Strings(keys)
@@ -143,11 +153,11 @@ func printDuplicates(m map[string][]FileInfo, output string) (bool, error) {
 		fmt.Fprintf(os.Stderr, "Report written to %s\n", output)
 	}
 
-	fmt.Printf("Found %d duplicated files totalling %s.\n", totalFiles, formatSize(totalSize))
+	fmt.Fprintf(os.Stderr, "Found %d duplicated files totalling %s.\n", totalFiles, formatSize(totalSize))
 	return true, nil
 }
 
-func deleteDuplicates(store map[string][]FileInfo, dryRun bool) (int, int64, error) {
+func deleteDuplicates(store map[string][]FileInfo, dryRun bool, keep string) (int, int64, error) {
 	var deletedCount int
 	var deletedSize int64
 	var errs []string
@@ -157,7 +167,7 @@ func deleteDuplicates(store map[string][]FileInfo, dryRun bool) (int, int64, err
 			continue
 		}
 
-		keep := pickFileToKeep(files)
+		keep := pickFileToKeep(files, KeepStrategy(keep))
 
 		for _, f := range files {
 			if f.path == keep.path {
@@ -168,7 +178,7 @@ func deleteDuplicates(store map[string][]FileInfo, dryRun bool) (int, int64, err
 			deletedSize += f.size
 
 			if dryRun {
-				fmt.Printf("%s%s would be deleted.%s\n", yellow, f.path, reset)
+				fmt.Fprintf(os.Stderr, "%s%s would be deleted.%s\n", yellow, f.path, reset)
 				continue
 			}
 
@@ -179,7 +189,7 @@ func deleteDuplicates(store map[string][]FileInfo, dryRun bool) (int, int64, err
 	}
 
 	if dryRun {
-		fmt.Println()
+		fmt.Fprintln(os.Stderr)
 	}
 
 	var err error = nil
@@ -190,13 +200,41 @@ func deleteDuplicates(store map[string][]FileInfo, dryRun bool) (int, int64, err
 	return deletedCount, deletedSize, err
 }
 
-func pickFileToKeep(files []FileInfo) FileInfo {
+func pickFileToKeep(files []FileInfo, strategy KeepStrategy) FileInfo {
+	// keeping the first by default
 	keep := files[0]
+	strat := ""
+
 	for _, f := range files[1:] {
-		if pathDepth(f.path) < pathDepth(keep.path) {
-			keep = f
+		switch strategy {
+		case KeepShallowest:
+			k := pathDepth(keep.path)
+			n := pathDepth(f.path)
+
+			if n < k || (n == k && f.path < keep.path) {
+				keep = f
+			}
+			strat = "shallowest path"
+		case KeepLexical:
+			if f.path < keep.path {
+				keep = f
+			}
+			strat = "alphabetically first path"
+			// case KeepNewest:
+			// 	if f.mtime.After(keep.mtime) {
+			// 		keep = f
+			// 	}
+			// strat = "newest based on mtime"
+			// case KeepOldest:
+			// 	if f.mtime.Before(keep.mtime) {
+			// 		keep = f
+			// 	}
+			// strat = "oldest based on mtime"
 		}
 	}
+
+	fmt.Fprintf(os.Stderr, "%sKeeping %s (%s)%s\n", green, keep.path, strat, reset)
+
 	return keep
 }
 
@@ -253,10 +291,9 @@ func StartBenchmark() Benchmark {
 
 func (b Benchmark) EndBenchmark(processed int) {
 	elapsed := time.Since(b.start)
-	fmt.Printf("Processed %d files in %s (%.2f files/sec).\n",
-		processed, elapsed, float64(processed)/elapsed.Seconds())
+	fmt.Fprintf(os.Stderr, "Processed %d files in %s (%.2f files/sec).\n", processed, elapsed, float64(processed)/elapsed.Seconds())
 
 	var m runtime.MemStats
 	runtime.ReadMemStats(&m)
-	fmt.Printf("Memory in use: %.2f MB.\n", float64(m.Alloc)/1024/1024)
+	fmt.Fprintf(os.Stderr, "Memory in use: %.2f MB.\n", float64(m.Alloc)/1024/1024)
 }
