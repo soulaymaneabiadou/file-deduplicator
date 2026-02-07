@@ -4,3 +4,6 @@ testdata/
 # Built binaries
 /kestrelwind
 /gen-testdata
+
+# Local files
+.docs

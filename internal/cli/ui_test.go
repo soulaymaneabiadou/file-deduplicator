@@ -35,4 +35,3 @@ func TestIsTTY_NonFileWriter(t *testing.T) {
 		t.Error("bytes.Buffer should not be reported as TTY")
 	}
 }
-

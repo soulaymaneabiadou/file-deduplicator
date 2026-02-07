@@ -7,7 +7,6 @@ import (
 	"time"
 )
 
-
 // Benchmark tracks elapsed time for reporting at the end of a run.
 type Benchmark struct {
 	start time.Time
