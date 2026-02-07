@@ -11,11 +11,13 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 )
 
 type FileInfo struct {
-	size int64
-	path string
+	size  int64
+	path  string
+	mtime time.Time
 }
 
 type Result struct {
@@ -35,7 +37,7 @@ func main() {
 	var deleteDups = flag.Bool("delete", false, "delete all of the duplicates found while keeping the first file only")
 	var dryRun = flag.Bool("dry-run", false, "display the would be deleted files (works only if --delete flag is set)")
 	var output = flag.String("o", "", "write results to a file instead of stdout")
-	var keep = flag.String("keep", "shallowest", "the strategy to decide what file to keep, possible values: shallowest, first, lexical")
+	var keep = flag.String("keep", "shallowest", "the strategy to decide what file to keep, possible values: shallowest, first, lexical, newest, oldest")
 	var verbose = flag.Bool("verbose", false, "show detailed duplicate and deletion logs; without this, only summary info is printed (ignored if -o is set)")
 
 	flag.Usage = func() {
@@ -48,7 +50,7 @@ func main() {
 
 	// validation
 	if *keep != "" && (*keep != "shallowest" && *keep != "first" && *keep != "lexical" && *keep != "newest" && *keep != "oldest") {
-		fmt.Fprintf(os.Stderr, "%sInvalid `--keep` value, only supported values: shallowest, first, lexical%s\n", red, reset)
+		fmt.Fprintf(os.Stderr, "%sInvalid `--keep` value, only supported values: shallowest, first, lexical, newest, oldest%s\n", red, reset)
 		os.Exit(1)
 	}
 
@@ -126,7 +128,7 @@ func main() {
 	if *deleteDups && foundDups {
 		msg := ""
 		if !*dryRun {
-			msg = fmt.Sprintf("%sDeleting duplicate files (keeping the shallowest one)...%s", red, reset)
+			msg = fmt.Sprintf("%sDeleting duplicate files (keeping %s)...%s", red, *keep, reset)
 		} else {
 			msg = fmt.Sprintf("\n")
 		}
@@ -194,8 +196,9 @@ func createFileInfo(id int, path string, results chan<- Result) {
 	}
 
 	fileInfo := FileInfo{
-		size: fileStats.Size(),
-		path: path,
+		size:  fileStats.Size(),
+		path:  path,
+		mtime: fileStats.ModTime(),
 	}
 
 	results <- Result{hash: contentHash, info: fileInfo}

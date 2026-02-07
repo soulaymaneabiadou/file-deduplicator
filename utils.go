@@ -225,16 +225,19 @@ func pickFileToKeep(files []FileInfo, strategy KeepStrategy, verbose bool) FileI
 				keep = f
 			}
 			strat = "alphabetically first path"
-			// case KeepNewest:
-			// 	if f.mtime.After(keep.mtime) {
-			// 		keep = f
-			// 	}
-			// strat = "newest based on mtime"
-			// case KeepOldest:
-			// 	if f.mtime.Before(keep.mtime) {
-			// 		keep = f
-			// 	}
-			// strat = "oldest based on mtime"
+		case KeepFirst:
+			// Keep the first file (already set as default)
+			strat = "first file found"
+		case KeepNewest:
+			if f.mtime.After(keep.mtime) {
+				keep = f
+			}
+			strat = "newest based on mtime"
+		case KeepOldest:
+			if f.mtime.Before(keep.mtime) {
+				keep = f
+			}
+			strat = "oldest based on mtime"
 		}
 	}
 
