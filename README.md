@@ -21,11 +21,17 @@ The tool can output results to a file or stdout, providing a list of duplicates 
 # Usage
 
 ```sh
+# Build the binary
+go build -o kestrelwind ./cmd/kestrelwind
+
 # Dry-run deletion, keep files based on lexical order, verbose output, write results to file
-go run . -path="./testdups" --delete --keep=lexical --dry-run --verbose -o="testout.txt"
+go run ./cmd/kestrelwind -path="./testdups" --delete --keep=lexical --dry-run --verbose -o="testout.txt"
+
+# Or run the built binary
+./kestrelwind -path="./testdups" --delete --keep=lexical --dry-run --verbose -o="testout.txt"
 
 # Display help
-go run . -h
+go run ./cmd/kestrelwind -h
 ```
 
 

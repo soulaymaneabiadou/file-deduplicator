@@ -1,1 +1,6 @@
-test*
+# Generated test data (large)
+testdata/
+
+# Built binaries
+/kestrelwind
+/gen-testdata
